@@ -39,7 +39,15 @@ npm run build && npm start
 
 ## Deploy (Vercel)
 
-See root [`DEPLOY.md`](../DEPLOY.md). Root Directory = `server`. Entry: `api/index.ts`.
+See root [`DEPLOY.md`](../DEPLOY.md). Root Directory = `server`.
+
+**If you see `FUNCTION_INVOCATION_FAILED`:** open Vercel → Project → **Settings → Environment Variables** and add at least:
+
+- `DATABASE_URL` (Neon)
+- `JWT_SECRET`
+
+Then **Redeploy**. Check `/health` — it reports which env vars are present (`hasDatabaseUrl`, etc.).
+
 
 
 ## Database helper

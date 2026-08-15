@@ -1,9 +1,12 @@
+import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { createApp } from "../src/app";
 
 /**
- * Vercel serverless entry — Express app as a single function.
- * All routes rewrite here via vercel.json.
+ * Vercel serverless entry.
+ * Export an explicit (req, res) handler — more reliable than exporting Express alone.
  */
 const app = createApp();
 
-export default app;
+export default function handler(req: VercelRequest, res: VercelResponse) {
+  return app(req, res);
+}

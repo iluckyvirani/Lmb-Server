@@ -8,6 +8,13 @@ healthRouter.get("/", (_req, res) => {
     ok: true,
     service: "lmb-server",
     time: new Date().toISOString(),
+    hasDatabaseUrl: Boolean(process.env.DATABASE_URL),
+    hasJwtSecret: Boolean(process.env.JWT_SECRET),
+    hasCloudinary: Boolean(
+      process.env.CLOUDINARY_CLOUD_NAME &&
+        process.env.CLOUDINARY_API_KEY &&
+        process.env.CLOUDINARY_API_SECRET,
+    ),
   });
 });
 
