@@ -1,5 +1,6 @@
 import express from "express";
 import cors from "cors";
+import { env } from "./config/env";
 import { healthRouter } from "./routes/health";
 import { authCustomerRouter } from "./routes/authCustomer";
 import { catalogRouter } from "./routes/catalog";
@@ -9,11 +10,17 @@ import { servicesMockRouter } from "./routes/servicesMock";
 import { vendorRouter } from "./routes/vendor";
 import { adminRouter } from "./routes/admin";
 import { servicePartnersPublicRouter } from "./routes/servicePartners";
+import { uploadsRouter } from "./routes/uploads";
 
 export function createApp() {
   const app = express();
 
-  app.use(cors({ origin: true, credentials: true }));
+  const corsOrigin =
+    env.corsOrigins.length > 0
+      ? env.corsOrigins
+      : true; /* reflect request origin in local/dev */
+
+  app.use(cors({ origin: corsOrigin, credentials: true }));
   app.use(express.json({ limit: "2mb" }));
 
   app.get("/", (_req, res) => {
@@ -38,6 +45,7 @@ export function createApp() {
   app.use("/api", customerRouter);
   app.use("/api", servicesMockRouter);
   app.use("/api/service-partners", servicePartnersPublicRouter);
+  app.use("/api/uploads", uploadsRouter);
   app.use("/api/vendor", vendorRouter);
   app.use("/api/admin", adminRouter);
 

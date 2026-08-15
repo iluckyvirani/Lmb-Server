@@ -30,9 +30,17 @@ npm run build && npm start
 
 | Variable | Description |
 |----------|-------------|
-| `PORT` | Default `4000` |
+| `PORT` | Default `4000` (local only) |
 | `DATABASE_URL` | Neon connection string (`sslmode=require`) |
 | `NODE_ENV` | `development` / `production` |
+| `JWT_SECRET` | Signing secret for auth tokens |
+| `CLOUDINARY_*` | Signed image uploads (name, key, secret) |
+| `CORS_ORIGINS` | Comma-separated website + admin origins (Vercel) |
+
+## Deploy (Vercel)
+
+See root [`DEPLOY.md`](../DEPLOY.md). Root Directory = `server`. Entry: `api/index.ts`.
+
 
 ## Database helper
 
