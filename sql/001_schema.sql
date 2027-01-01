@@ -1,4 +1,4 @@
--- LMB schema (products marketplace). Services/bookings are API-mock only.
+-- LMB schema (products marketplace). Services catalog is in code; bookings live in 003_bookings.sql.
 
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 

@@ -176,7 +176,6 @@ export type MockBooking = {
   assignedName: string;
 };
 
-export const mockBookings: MockBooking[] = [];
 
 export function buildServiceTimeline(createdAt: string) {
   return [

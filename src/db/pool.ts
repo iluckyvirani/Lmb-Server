@@ -15,7 +15,13 @@ function getSql() {
  * Tagged-template SQL client for Neon (lazy — safe for Vercel cold start).
  * Example: await sql`SELECT NOW()`
  */
-export const sql = new Proxy(function () {} as any, {
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Row = Record<string, any>;
+type SqlTag = ((strings: TemplateStringsArray, ...values: unknown[]) => Promise<Row[]>) &
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  Record<string, any>;
+
+export const sql: SqlTag = new Proxy(function () {} as any, {
   apply(_target, _thisArg, argArray) {
     return getSql()(...argArray);
   },

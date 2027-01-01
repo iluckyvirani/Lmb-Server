@@ -1,14 +1,12 @@
 import { Router } from "express";
 import { z } from "zod";
 import {
-  BOOKING_ADVANCE,
   MOCK_SERVICES,
   SERVICE_CATEGORIES,
   bookingStatusLabel,
   buildServiceTimeline,
-  mockBookings,
-  type MockBooking,
 } from "../data/mockServices";
+import { getBooking, insertBooking, listBookings, type Booking } from "../lib/bookings";
 import { orderId } from "../lib/ids";
 import { asyncHandler, requireAuth, type AuthedRequest } from "../middleware/auth";
 
@@ -57,7 +55,7 @@ servicesMockRouter.post(
     });
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({ ok: false, error: "Invalid booking", mock: true });
+      res.status(400).json({ ok: false, error: "Invalid booking" });
       return;
     }
 
@@ -68,7 +66,8 @@ servicesMockRouter.post(
     }
 
     const now = new Date().toISOString();
-    const booking: MockBooking = {
+    const booking: Booking = {
+      userId: req.user!.sub,
       id: `BK-${orderId().replace("LMB-", "")}`,
       createdAt: now,
       serviceId: service.id,
@@ -90,8 +89,8 @@ servicesMockRouter.post(
       assignedTo: "lmb",
       assignedName: "LMB (unassigned / self)",
     };
-    mockBookings.unshift(booking);
-    res.status(201).json({ ok: true, mock: true, booking });
+    const saved = await insertBooking(booking);
+    res.status(201).json({ ok: true, booking: saved });
   }),
 );
 
@@ -99,64 +98,20 @@ servicesMockRouter.get(
   "/bookings",
   requireAuth("customer"),
   asyncHandler(async (req: AuthedRequest, res) => {
-    // Mock store has no user_id; return all for demo or filter by phone later
-    void req.user;
-    res.json({ ok: true, mock: true, bookings: mockBookings });
+    const bookings = await listBookings({ userId: req.user!.sub });
+    res.json({ ok: true, bookings });
   }),
 );
 
 servicesMockRouter.get(
   "/bookings/:id",
   requireAuth("customer"),
-  asyncHandler(async (req, res) => {
-    const booking = mockBookings.find((b) => b.id === req.params.id);
-    if (!booking) {
-      res.status(404).json({ ok: false, error: "Booking not found", mock: true });
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const booking = await getBooking(String(req.params.id));
+    if (!booking || booking.userId !== req.user!.sub) {
+      res.status(404).json({ ok: false, error: "Booking not found" });
       return;
     }
-    res.json({ ok: true, mock: true, booking });
+    res.json({ ok: true, booking });
   }),
 );
-
-/** Shared helpers for admin/vendor mock booking ops */
-export function listMockBookings(filter?: { vendorId?: string }) {
-  if (filter?.vendorId) {
-    return mockBookings.filter((b) => b.vendorId === filter.vendorId);
-  }
-  return mockBookings;
-}
-
-export function advanceMockBooking(id: string) {
-  const b = mockBookings.find((x) => x.id === id);
-  if (!b) return null;
-  const next = BOOKING_ADVANCE[b.status];
-  if (!next) return b;
-  const now = new Date().toISOString();
-  let passed = false;
-  b.status = next;
-  b.statusLabel = bookingStatusLabel(next);
-  b.timeline = b.timeline.map((t) => {
-    if (t.status === next) {
-      passed = true;
-      return { ...t, at: now, done: true };
-    }
-    if (!passed) return { ...t, done: true };
-    return t;
-  });
-  return b;
-}
-
-export function assignMockBooking(
-  id: string,
-  assignedTo: "lmb" | string,
-  assignedName: string,
-) {
-  const b = mockBookings.find((x) => x.id === id);
-  if (!b) return null;
-  b.assignedTo = assignedTo;
-  b.assignedName = assignedName;
-  // Public catalog brand stays LMB; assignment is admin-only fulfillment
-  b.vendorId = "v-lmb";
-  b.vendorName = "LMB Bar Market";
-  return b;
-}

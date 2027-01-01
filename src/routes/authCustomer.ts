@@ -1,7 +1,9 @@
 import { Router } from "express";
 import { z } from "zod";
 import { sql } from "../db/pool";
+import { env } from "../config/env";
 import { signToken } from "../lib/auth";
+import { verifyFirebaseIdToken } from "../lib/firebase";
 import { mapUser } from "../lib/mappers";
 import { asyncHandler, requireAuth, type AuthedRequest } from "../middleware/auth";
 
@@ -11,9 +13,89 @@ const phoneSchema = z.object({
   phone: z.string().regex(/^[6-9]\d{9}$/, "Valid 10-digit Indian mobile required"),
 });
 
+/** Find or create the customer for a verified phone, and issue our own JWT. */
+async function loginByPhone(phone: string, name?: string) {
+  let users = await sql`SELECT * FROM users WHERE phone = ${phone}`;
+  if (!users[0]) {
+    users = await sql`
+      INSERT INTO users (phone, name)
+      VALUES (${phone}, ${name ?? null})
+      RETURNING *
+    `;
+  } else if (name && !users[0].name) {
+    users = await sql`
+      UPDATE users SET name = ${name} WHERE phone = ${phone} RETURNING *
+    `;
+  }
+  const user = users[0];
+  if (user.status === "blocked") return null;
+  const token = signToken({
+    sub: String(user.id),
+    role: "customer",
+    phone: String(user.phone),
+  });
+  return { token, user: mapUser(user) };
+}
+
+/** Tells the website which OTP flow to use. */
+authCustomerRouter.get("/otp/config", (_req, res) => {
+  res.json({ ok: true, provider: env.firebaseProjectId ? "firebase" : "demo" });
+});
+
+/** Firebase phone OTP: the browser verifies the SMS code, we verify Firebase's ID token. */
+authCustomerRouter.post(
+  "/firebase",
+  asyncHandler(async (req, res) => {
+    const schema = z.object({
+      idToken: z.string().min(20),
+      name: z.string().optional(),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ ok: false, error: "Missing Firebase token" });
+      return;
+    }
+    if (!env.firebaseProjectId) {
+      res.status(503).json({ ok: false, error: "Firebase login is not configured" });
+      return;
+    }
+
+    let claims;
+    try {
+      claims = await verifyFirebaseIdToken(parsed.data.idToken);
+    } catch (err) {
+      console.warn("[auth] firebase token rejected", err);
+      res.status(401).json({ ok: false, error: "OTP verification failed. Please try again." });
+      return;
+    }
+
+    const digits = String(claims.phone_number ?? "").replace(/\D/g, "");
+    if (!digits.startsWith("91") || digits.length !== 12) {
+      res.status(400).json({ ok: false, error: "Only Indian (+91) mobile numbers are supported" });
+      return;
+    }
+    const phone = digits.slice(-10);
+
+    const result = await loginByPhone(phone, parsed.data.name);
+    if (!result) {
+      res.status(403).json({ ok: false, error: "This account is blocked" });
+      return;
+    }
+    res.json({ ok: true, ...result });
+  }),
+);
+
+/** Demo OTP routes are turned off once Firebase is configured. */
+function demoOtpEnabled(res: import("express").Response) {
+  if (!env.firebaseProjectId) return true;
+  res.status(410).json({ ok: false, error: "Use Firebase OTP login" });
+  return false;
+}
+
 authCustomerRouter.post(
   "/otp/request",
   asyncHandler(async (req, res) => {
+    if (!demoOtpEnabled(res)) return;
     const parsed = phoneSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ ok: false, error: parsed.error.issues[0]?.message });
@@ -44,6 +126,7 @@ authCustomerRouter.post(
 authCustomerRouter.post(
   "/otp/verify",
   asyncHandler(async (req, res) => {
+    if (!demoOtpEnabled(res)) return;
     const schema = phoneSchema.extend({
       code: z.string().min(4).max(8),
       name: z.string().optional(),
@@ -70,27 +153,12 @@ authCustomerRouter.post(
 
     await sql`DELETE FROM otp_codes WHERE phone = ${phone}`;
 
-    let users = await sql`SELECT * FROM users WHERE phone = ${phone}`;
-    if (!users[0]) {
-      users = await sql`
-        INSERT INTO users (phone, name)
-        VALUES (${phone}, ${name ?? null})
-        RETURNING *
-      `;
-    } else if (name && !users[0].name) {
-      users = await sql`
-        UPDATE users SET name = ${name} WHERE phone = ${phone} RETURNING *
-      `;
+    const result = await loginByPhone(phone, name);
+    if (!result) {
+      res.status(403).json({ ok: false, error: "This account is blocked" });
+      return;
     }
-
-    const user = users[0];
-    const token = signToken({
-      sub: String(user.id),
-      role: "customer",
-      phone: String(user.phone),
-    });
-
-    res.json({ ok: true, token, user: mapUser(user) });
+    res.json({ ok: true, ...result });
   }),
 );
 

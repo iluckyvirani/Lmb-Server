@@ -10,6 +10,7 @@ healthRouter.get("/", (_req, res) => {
     time: new Date().toISOString(),
     hasDatabaseUrl: Boolean(process.env.DATABASE_URL),
     hasJwtSecret: Boolean(process.env.JWT_SECRET),
+    hasFirebase: Boolean(process.env.FIREBASE_PROJECT_ID),
     hasCloudinary: Boolean(
       process.env.CLOUDINARY_CLOUD_NAME &&
         process.env.CLOUDINARY_API_KEY &&

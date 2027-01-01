@@ -66,6 +66,22 @@ export function mapCategory(row: any) {
   };
 }
 
+export function mapBanner(row: any) {
+  return {
+    id: row.id,
+    placement: row.placement,
+    sortOrder: Number(row.sort_order),
+    eyebrow: row.eyebrow ?? "",
+    title: row.title,
+    subtitle: row.subtitle ?? "",
+    href: row.href ?? "/shop",
+    image: row.image ?? "",
+    status: row.status,
+    publishAt: row.publish_at,
+    unpublishAt: row.unpublish_at,
+  };
+}
+
 export function mapUser(row: any) {
   return {
     id: row.id,

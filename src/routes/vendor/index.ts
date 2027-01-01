@@ -15,7 +15,7 @@ import {
   MOCK_SERVICES,
   vendorServiceFlags,
 } from "../../data/mockServices";
-import { advanceMockBooking, listMockBookings } from "../servicesMock";
+import { advanceBooking, listBookings } from "../../lib/bookings";
 import { loadOrder } from "../checkout";
 import { vendorAuthRouter } from "./auth";
 
@@ -47,7 +47,7 @@ vendorRouter.get(
       SELECT COALESCE(SUM(amount), 0)::int AS total FROM payouts
       WHERE vendor_id = ${vid} AND status IN ('scheduled', 'processing')
     `;
-    const bookings = listMockBookings({ vendorId: vid });
+    const bookings = await listBookings({ vendorId: vid });
 
     res.json({
       ok: true,
@@ -139,11 +139,18 @@ vendorRouter.post(
       deliveryDaysMax: z.number().int().optional(),
       codAvailable: z.boolean().optional(),
       featured: z.boolean().optional(),
-      status: z.enum(["active", "draft", "archived", "published"]).optional(),
     });
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ ok: false, error: "Invalid product" });
+      return;
+    }
+    const vendorRows = await sql`SELECT status FROM vendors WHERE id = ${req.user!.sub}`;
+    if (vendorRows[0]?.status !== "approved") {
+      res.status(403).json({
+        ok: false,
+        error: "Your vendor account is awaiting admin approval. You can add products once approved.",
+      });
       return;
     }
     const d = parsed.data;
@@ -152,6 +159,8 @@ vendorRouter.post(
     const clash = await sql`SELECT id FROM products WHERE slug = ${slug}`;
     if (clash[0]) slug = `${slug}-${id.slice(-4)}`;
 
+    // Vendor-submitted products always start as draft — an admin must review
+    // and publish before they go live on the storefront.
     const rows = await sql`
       INSERT INTO products (
         id, slug, title, vendor_id, category, subcategory, price, mrp, images, stock,
@@ -162,7 +171,7 @@ vendorRouter.post(
         ${d.price}, ${d.mrp}, ${JSON.stringify(d.images)}, ${d.stock},
         ${JSON.stringify(d.specs ?? {})}, ${d.description ?? ""}, ${JSON.stringify(d.tags ?? [])},
         ${d.deliveryDaysMin ?? 2}, ${d.deliveryDaysMax ?? 5}, ${d.codAvailable ?? true},
-        ${d.featured ?? false}, ${d.status ?? "draft"}
+        ${d.featured ?? false}, 'draft'
       )
       RETURNING *
     `;
@@ -186,6 +195,11 @@ vendorRouter.patch(
       return;
     }
     const d = req.body as Record<string, unknown>;
+    // Vendors may only pause their own listing (draft). They can never
+    // self-publish or archive — only an admin can move a product to
+    // active/published or archive it.
+    const requestedStatus = String(d.status ?? "");
+    const vendorAllowedStatus = requestedStatus === "draft" ? requestedStatus : null;
     await sql`
       UPDATE products SET
         title = COALESCE(${(d.title as string) ?? null}, title),
@@ -202,7 +216,7 @@ vendorRouter.patch(
         delivery_days_max = COALESCE(${d.deliveryDaysMax != null ? Number(d.deliveryDaysMax) : null}, delivery_days_max),
         cod_available = COALESCE(${d.codAvailable != null ? Boolean(d.codAvailable) : null}, cod_available),
         featured = COALESCE(${d.featured != null ? Boolean(d.featured) : null}, featured),
-        status = COALESCE(${(d.status as string) ?? null}, status),
+        status = COALESCE(${vendorAllowedStatus}, status),
         updated_at = NOW()
       WHERE id = ${req.params.id}
     `;
@@ -218,8 +232,10 @@ vendorRouter.delete(
   "/products/:id",
   vendorOnly,
   asyncHandler(async (req: AuthedRequest, res) => {
+    // Vendors can only pull their own listing back to draft, not archive it —
+    // only an admin can archive a product.
     const result = await sql`
-      UPDATE products SET status = 'archived', updated_at = NOW()
+      UPDATE products SET status = 'draft', updated_at = NOW()
       WHERE id = ${req.params.id} AND vendor_id = ${req.user!.sub}
       RETURNING id
     `;
@@ -470,8 +486,7 @@ vendorRouter.get(
   asyncHandler(async (req: AuthedRequest, res) => {
     res.json({
       ok: true,
-      mock: true,
-      bookings: listMockBookings({ vendorId: req.user!.sub }),
+      bookings: await listBookings({ vendorId: req.user!.sub }),
     });
   }),
 );
@@ -479,12 +494,12 @@ vendorRouter.get(
 vendorRouter.post(
   "/bookings/:id/advance",
   vendorOnly,
-  asyncHandler(async (req, res) => {
-    const booking = advanceMockBooking(param(req, "id"));
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const booking = await advanceBooking(param(req, "id"), { vendorId: req.user!.sub });
     if (!booking) {
-      res.status(404).json({ ok: false, error: "Booking not found", mock: true });
+      res.status(404).json({ ok: false, error: "Booking not found" });
       return;
     }
-    res.json({ ok: true, mock: true, booking });
+    res.json({ ok: true, booking });
   }),
 );

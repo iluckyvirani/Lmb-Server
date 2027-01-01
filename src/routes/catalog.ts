@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { sql } from "../db/pool";
-import { mapCategory, mapProduct, mapVendor } from "../lib/mappers";
+import { mapBanner, mapCategory, mapProduct, mapVendor } from "../lib/mappers";
 import { asyncHandler } from "../middleware/auth";
 import {
   MOCK_SERVICES,
@@ -16,6 +16,22 @@ catalogRouter.get(
       SELECT * FROM categories WHERE visible = true ORDER BY sort_order ASC, label ASC
     `;
     res.json({ ok: true, categories: rows.map(mapCategory) });
+  }),
+);
+
+catalogRouter.get(
+  "/banners",
+  asyncHandler(async (req, res) => {
+    const placement = String(req.query.placement ?? "").trim();
+    const rows = await sql`
+      SELECT * FROM banners
+      WHERE status = 'live'
+        AND publish_at <= CURRENT_DATE
+        AND (unpublish_at IS NULL OR unpublish_at >= CURRENT_DATE)
+        AND (${placement} = '' OR placement = ${placement})
+      ORDER BY sort_order ASC
+    `;
+    res.json({ ok: true, banners: rows.map(mapBanner) });
   }),
 );
 

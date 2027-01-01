@@ -7,16 +7,19 @@ import {
   hashPassword,
   statusLabel,
 } from "../../lib/auth";
-import { mapCategory, mapProduct, mapUser, mapVendor } from "../../lib/mappers";
+import { mapBanner, mapCategory, mapProduct, mapUser, mapVendor } from "../../lib/mappers";
 import { newId, slugify } from "../../lib/ids";
 import { param } from "../../lib/params";
 import { asyncHandler, requireAuth, type AuthedRequest } from "../../middleware/auth";
+import { MOCK_SERVICES, SERVICE_CATEGORIES } from "../../data/mockServices";
 import {
-  MOCK_SERVICES,
-  SERVICE_CATEGORIES,
-  mockBookings,
-} from "../../data/mockServices";
-import { advanceMockBooking, assignMockBooking, listMockBookings } from "../servicesMock";
+  advanceBooking,
+  assignBooking,
+  countBookings,
+  countBookingsByUser,
+  listBookings,
+  listBookingsForUser,
+} from "../../lib/bookings";
 import { loadOrder } from "../checkout";
 import { adminAuthRouter, mapAdmin } from "./auth";
 import {
@@ -50,7 +53,7 @@ adminRouter.get(
         products: Number(products[0]?.c ?? 0),
         customers: Number(users[0]?.c ?? 0),
         openReturns: Number(openReturns[0]?.c ?? 0),
-        mockBookings: mockBookings.length,
+        mockBookings: await countBookings(),
         mockServices: MOCK_SERVICES.length,
       },
     });
@@ -253,16 +256,13 @@ adminRouter.get(
     const countMap = new Map(
       counts.map((r) => [String(r.user_id), Number(r.c)]),
     );
+    const bookingCountMap = await countBookingsByUser();
     res.json({
       ok: true,
       users: rows.map((r) => ({
         ...mapUser(r),
         ordersCount: countMap.get(String(r.id)) ?? 0,
-        bookingsCount: mockBookings.filter(
-          (b) =>
-            b.customerPhone.replace(/\D/g, "").slice(-10) ===
-            String(r.phone).replace(/\D/g, "").slice(-10),
-        ).length,
+        bookingsCount: bookingCountMap.get(String(r.id)) ?? 0,
       })),
     });
   }),
@@ -449,13 +449,7 @@ adminRouter.get(
       payments = [...derived, ...payments];
     }
 
-    const serviceEnquiries = mockBookings
-      .filter(
-        (b) =>
-          b.customerPhone.replace(/\D/g, "").slice(-10) === phoneDigits ||
-          (user.name &&
-            b.customerName.toLowerCase() === String(user.name).toLowerCase()),
-      )
+    const serviceEnquiries = (await listBookingsForUser(id, phoneDigits))
       .map((b) => ({
         id: b.id,
         serviceTitle: b.serviceTitle,
@@ -801,7 +795,7 @@ adminRouter.get(
 
     const bookingPays =
       !refType || refType === "booking"
-        ? mockBookings.map((b) => ({
+        ? (await listBookings()).map((b) => ({
             id: `PAY-${b.id}`,
             refType: "booking",
             refId: b.id,
@@ -1024,7 +1018,7 @@ adminRouter.get(
   adminOnly,
   asyncHandler(async (_req, res) => {
     const rows = await sql`SELECT * FROM banners ORDER BY sort_order`;
-    res.json({ ok: true, banners: rows });
+    res.json({ ok: true, banners: rows.map(mapBanner) });
   }),
 );
 
@@ -1051,7 +1045,7 @@ adminRouter.post(
         publish_at = EXCLUDED.publish_at, unpublish_at = EXCLUDED.unpublish_at
       RETURNING *
     `;
-    res.json({ ok: true, banner: rows[0] });
+    res.json({ ok: true, banner: mapBanner(rows[0]) });
   }),
 );
 
@@ -1239,9 +1233,13 @@ adminRouter.get("/services", adminOnly, (_req, res) => {
   });
 });
 
-adminRouter.get("/bookings", adminOnly, (_req, res) => {
-  res.json({ ok: true, mock: true, bookings: listMockBookings() });
-});
+adminRouter.get(
+  "/bookings",
+  adminOnly,
+  asyncHandler(async (_req, res) => {
+    res.json({ ok: true, bookings: await listBookings() });
+  }),
+);
 
 adminRouter.post(
   "/bookings/:id/assign",
@@ -1252,12 +1250,12 @@ adminRouter.post(
       req.body.assignedName ??
         (assignedTo === "lmb" ? "LMB (self)" : "Service partner"),
     );
-    const booking = assignMockBooking(param(req, "id"), assignedTo, assignedName);
+    const booking = await assignBooking(param(req, "id"), assignedTo, assignedName);
     if (!booking) {
-      res.status(404).json({ ok: false, error: "Not found", mock: true });
+      res.status(404).json({ ok: false, error: "Not found" });
       return;
     }
-    res.json({ ok: true, mock: true, booking });
+    res.json({ ok: true, booking });
   }),
 );
 
@@ -1265,11 +1263,11 @@ adminRouter.post(
   "/bookings/:id/advance",
   adminOnly,
   asyncHandler(async (req, res) => {
-    const booking = advanceMockBooking(param(req, "id"));
+    const booking = await advanceBooking(param(req, "id"));
     if (!booking) {
-      res.status(404).json({ ok: false, error: "Not found", mock: true });
+      res.status(404).json({ ok: false, error: "Not found" });
       return;
     }
-    res.json({ ok: true, mock: true, booking });
+    res.json({ ok: true, booking });
   }),
 );

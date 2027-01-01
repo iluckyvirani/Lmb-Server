@@ -16,6 +16,8 @@ export const env = {
   cloudinaryCloudName: process.env.CLOUDINARY_CLOUD_NAME?.trim() ?? "",
   cloudinaryApiKey: process.env.CLOUDINARY_API_KEY?.trim() ?? "",
   cloudinaryApiSecret: process.env.CLOUDINARY_API_SECRET?.trim() ?? "",
+  /** When set, customer login uses Firebase phone OTP and the demo OTP routes are disabled. */
+  firebaseProjectId: process.env.FIREBASE_PROJECT_ID?.trim() ?? "",
   /** Comma-separated browser origins allowed in production (website + admin) */
   corsOrigins: splitOrigins(process.env.CORS_ORIGINS),
 };
