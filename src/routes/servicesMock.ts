@@ -75,7 +75,7 @@ servicesMockRouter.post(
       serviceTitle: service.title,
       serviceCategory: service.category,
       vendorId: "v-lmb",
-      vendorName: "LMB Bar Market",
+      vendorName: "Luxury Wedding",
       customerName: parsed.data.address.fullName,
       customerPhone: parsed.data.address.phone,
       preferredDate: parsed.data.preferredDate,
@@ -87,7 +87,7 @@ servicesMockRouter.post(
       timeline: buildServiceTimeline(now),
       note: parsed.data.note,
       assignedTo: "lmb",
-      assignedName: "LMB (unassigned / self)",
+      assignedName: "Luxury Wedding (unassigned / self)",
     };
     const saved = await insertBooking(booking);
     res.status(201).json({ ok: true, booking: saved });

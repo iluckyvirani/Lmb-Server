@@ -1,4 +1,4 @@
--- Service bookings (services catalog stays in code; bookings persist here).
+-- Service bookings. The services catalog stays in code, bookings persist here.
 
 CREATE TABLE IF NOT EXISTS bookings (
   id TEXT PRIMARY KEY,
@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS bookings (
   service_title TEXT NOT NULL,
   service_category TEXT,
   vendor_id TEXT NOT NULL DEFAULT 'v-lmb',
-  vendor_name TEXT NOT NULL DEFAULT 'LMB Bar Market',
+  vendor_name TEXT NOT NULL DEFAULT 'Luxury Wedding',
   customer_name TEXT NOT NULL,
   customer_phone TEXT NOT NULL,
   preferred_date TEXT NOT NULL,
@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS bookings (
   timeline JSONB NOT NULL DEFAULT '[]'::jsonb,
   note TEXT,
   assigned_to TEXT NOT NULL DEFAULT 'lmb',
-  assigned_name TEXT NOT NULL DEFAULT 'LMB (unassigned / self)',
+  assigned_name TEXT NOT NULL DEFAULT 'Luxury Wedding (unassigned / self)',
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 

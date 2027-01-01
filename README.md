@@ -1,4 +1,4 @@
-# LMB Server
+# Luxury Wedding Server
 
 Node.js + Express + TypeScript API with **Neon PostgreSQL** (`@neondatabase/serverless`).
 

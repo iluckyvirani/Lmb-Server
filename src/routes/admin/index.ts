@@ -782,7 +782,7 @@ adminRouter.get(
           refType: "order",
           refId: o.id,
           customerName: String(o.customer_name ?? "Customer"),
-          vendorName: String(o.vendor_name ?? "LMB"),
+          vendorName: String(o.vendor_name ?? "Luxury Wedding"),
           method,
           amount: Number(o.total ?? 0),
           status: isCod ? "pending" : "paid",
@@ -1248,7 +1248,7 @@ adminRouter.post(
     const assignedTo = String(req.body.assignedTo ?? "lmb");
     const assignedName = String(
       req.body.assignedName ??
-        (assignedTo === "lmb" ? "LMB (self)" : "Service partner"),
+        (assignedTo === "lmb" ? "Luxury Wedding (self)" : "Service partner"),
     );
     const booking = await assignBooking(param(req, "id"), assignedTo, assignedName);
     if (!booking) {

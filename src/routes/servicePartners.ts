@@ -91,7 +91,7 @@ servicePartnersPublicRouter.post(
     res.status(201).json({
       ok: true,
       message:
-        "Application submitted. LMB admin will verify your profile for the selected services.",
+        "Application submitted. Luxury Wedding admin will verify your profile for the selected services.",
       partner: mapPartner(rows[0]),
     });
   }),

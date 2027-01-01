@@ -171,7 +171,7 @@ export type MockBooking = {
   statusLabel: string;
   timeline: { status: string; label: string; at: string; done: boolean }[];
   note?: string;
-  /** Lead assignment — LMB self or verified service partner */
+  /** Lead assignment — Luxury Wedding self or verified service partner */
   assignedTo: "lmb" | string;
   assignedName: string;
 };

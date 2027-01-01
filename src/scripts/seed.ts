@@ -14,7 +14,7 @@ async function seed() {
       category, subcategory, rating, verified, status, upi_id, bank_account
     ) VALUES
       (
-        'v-lmb', 'lmb-official-store', 'LMB Official Store', 'store@lmb.demo',
+        'v-lmb', 'lmb-official-store', 'Luxury Wedding Official Store', 'store@lmb.demo',
         '9582810267', ${vendorPass}, '/logo.jpg',
         'Flagship kits and molecular tools.', 'Delhi NCR',
         'ultimate-bar-kits', 'pro', 4.9, true, 'approved', 'lmb@upi', 'XXXX1001'
@@ -159,7 +159,7 @@ async function seed() {
   await sql`
     INSERT INTO store_settings (id, data)
     VALUES (1, ${JSON.stringify({
-      storeName: "LMB Bar Market",
+      storeName: "Luxury Wedding",
       tagline: "Premium bar equipment & event services",
       supportEmail: "care@lmb.demo",
       supportPhone: "9582810267",

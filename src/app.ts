@@ -25,12 +25,12 @@ export function createApp() {
 
   app.get("/", (_req, res) => {
     res.json({
-      name: "LMB Bar Market API",
+      name: "Luxury Wedding API",
       base: "/api",
       docs: "See server/API_PLAN.md",
       health: { live: "GET /health", db: "GET /health/db" },
       notes: {
-        services: "MOCK catalog — LMB branded; leads assigned by admin",
+        services: "MOCK catalog — Luxury Wedding branded; leads assigned by admin",
         servicePartners: "REAL Neon applications — admin verifies",
         products: "REAL — Neon PostgreSQL",
       },
